@@ -5,32 +5,237 @@ import geopandas as gpd
 import pygplates
 import xarray as xr
 import xesmf as xe
-import shapely
+from shapely.geometry.polygon import Point
+from shapely.geometry import Polygon, LineString
 import numpy as np
 import pandas as pd
 import rasterio
+import pygmt
+
+
+# def create_geodataframe_general(pygplates_recon_geom, reconstruction_time, shapefile_attributes_list=None, flip_geom=False):
+#     """ This is a general function to convert reconstructed features (e.g. 
+#     reconstructed coastlines) from pygplates into a GeoDataFrame. This helps
+#     avoid plotting artefacts.
+#     It *should* be able to deal with either polygons OR polylines.
+    
+#     TO DO: Make it cycle through shapefile attributes
+    
+#     For polylines only: To make life easier for trenches, there is an additional parameter 'flip_geom'. 
+#     Use this to invert the order of either the left OR right trenches, so they can be plotted (e.g. using pygmt) with a single command.
+#     Using this parameter with a polygon won't result in any changes.
+    
+#     Input: 
+#         - pygplates.ReconstructedFeatureGeometry (i.e., output of pygplates.reconstruct)
+#     OR 
+#         - pygplates.Feature
+#         - recontruction time - this is just for safekeeping in the geodataframe!
+#     Output: 
+#         - gpd.GeoDataFrame of the feature"""
+    
+#     # create new and empy geodataframe
+#     gdf_output = gpd.GeoDataFrame()
+#     gdf_output['NAME'] = None
+#     gdf_output['PLATEID1'] = None
+#     gdf_output['PLATEID2'] = None
+#     gdf_output['FROMAGE'] = None
+#     gdf_output['TOAGE'] = None
+#     gdf_output['reconstruction_time'] = None
+    
+#     date_line_wrapper = pygplates.DateLineWrapper()
+
+#     names = []
+#     plateid1s = []
+#     plateid2s = []
+#     fromages = []
+#     toages = []
+#     geometrys = []
+#     reconstruction_times = []
+#     gpml_types = []
+    
+#     # empty lists for shapefile attributes
+#     if shapefile_attributes_list is not None:
+#         shapefile_attrs_list_output = [[] for i in range(len(shapefile_attributes_list))]
+    
+#     for i, seg in enumerate(pygplates_recon_geom):
+        
+#         # if pygplates is a reconstructed feature geometry:
+#         if isinstance(seg, pygplates.ReconstructedFeatureGeometry):
+#             wrapped_polygons = date_line_wrapper.wrap(seg.get_reconstructed_geometry())
+#             for poly in wrapped_polygons:
+
+#                 # check if it's a polygon or polyline
+#                 if isinstance(poly, pygplates.DateLineWrapper.LatLonPolygon):
+
+#                     ring = np.array([(p.get_longitude(), p.get_latitude()) for p in poly.get_exterior_points()])
+#                     name = seg.get_feature().get_name()
+#                     plateid = seg.get_feature().get_reconstruction_plate_id()
+#                     conjid = seg.get_feature().get_conjugate_plate_id()
+#                     from_age, to_age = seg.get_feature().get_valid_time()
+
+#                     # append things
+#                     names.append(name)
+#                     plateid1s.append(plateid)
+#                     plateid2s.append(conjid)
+#                     fromages.append(from_age)
+#                     toages.append(to_age)
+#                     geometrys.append(shapely.geometry.Polygon(ring))
+#                     reconstruction_times.append(reconstruction_time)
+#                     gpml_types.append(str(seg.get_feature().get_feature_type()))
+                    
+#                     # If desired shapefile atttributes is known and listed, deal with here
+#                     if shapefile_attributes_list is not None:
+#                         # iterate to get through shapfile attributes
+#                         shapefile_attrs = seg.get_feature().get_shapefile_attributes()
+#                         if shapefile_attrs:
+#                             for i in range(len(shapefile_attributes_list)):
+#                                 shapefile_attrs_list_output[i].append(shapefile_attrs.get('%s' % shapefile_attributes_list[i]))
+#                         else:
+#                             for i in range(len(shapefile_attributes_list)):
+#                                 shapefile_attrs_list_output[i].append('None')
+                
+#                 # otherwise maybe we have a polyline
+#                 elif isinstance(poly, pygplates.DateLineWrapper.LatLonPolyline):
+#                     # doesn't work with flipping, trying my other way
+#                     tmp = shapely.geometry.LineString([j.to_lat_lon()[::-1] for j in poly.get_points()])
+#                     name = seg.get_feature().get_name()
+#                     plateid = seg.get_feature().get_reconstruction_plate_id()
+#                     conjid = seg.get_feature().get_conjugate_plate_id()
+#                     from_age, to_age = seg.get_feature().get_valid_time()
+                    
+#                     names.append(name)
+#                     plateid1s.append(plateid)
+#                     plateid2s.append(conjid)
+#                     fromages.append(from_age)
+#                     toages.append(to_age)
+#                     geometrys.append(shapely.geometry.LineString(tmp))
+#                     reconstruction_times.append(reconstruction_time)
+#                     gpml_types.append(str(seg.get_feature().get_feature_type()))
+                    
+#                     if shapefile_attributes_list is not None:
+#                         # iterate to get through shapfile attributes
+#                         shapefile_attrs = seg.get_shapefile_attributes()
+#                         if shapefile_attrs:
+#                             for i in range(len(shapefile_attributes_list)):
+#                                 shapefile_attrs_list_output[i].append(shapefile_attrs.get('%s' % shapefile_attributes_list[i]))
+#                         else:
+#                             for i in range(len(shapefile_attributes_list)):
+#                                 shapefile_attrs_list_output[i].append('None')
+                                
+#         elif isinstance(seg, pygplates.Feature):
+#             wrapped_polygons = date_line_wrapper.wrap(seg.get_geometry(lambda property: True))
+#             for poly in wrapped_polygons:
+
+#                 # check if it's a polygon or polyline
+#                 if isinstance(poly, pygplates.DateLineWrapper.LatLonPolygon):
+
+#                     ring = np.array([(p.get_longitude(), p.get_latitude()) for p in poly.get_exterior_points()])
+#                     name = seg.get_name()
+#                     plateid = seg.get_reconstruction_plate_id()
+#                     conjid = seg.get_conjugate_plate_id()
+#                     from_age, to_age = seg.get_valid_time()
+
+#                     # append things
+#                     names.append(name)
+#                     plateid1s.append(plateid)
+#                     plateid2s.append(conjid)
+#                     fromages.append(from_age)
+#                     toages.append(to_age)
+#                     geometrys.append(shapely.geometry.Polygon(ring)) 
+#                     reconstruction_times.append(reconstruction_time)
+#                     gpml_types.append(str(seg.get_feature_type()))
+                    
+#                     if shapefile_attributes_list is not None:
+#                         # iterate to get through shapfile attributes
+#                         shapefile_attrs = seg.get_shapefile_attributes()
+#                         if shapefile_attrs:
+#                             for i in range(len(shapefile_attributes_list)):
+#                                 shapefile_attrs_list_output[i].append(shapefile_attrs.get('%s' % shapefile_attributes_list[i]))
+#                         else:
+#                             for i in range(len(shapefile_attributes_list)):
+#                                 shapefile_attrs_list_output[i].append('None')
+                            
+#                 elif isinstance(poly, pygplates.DateLineWrapper.LatLonPolyline):
+#                     tmp = shapely.geometry.LineString([j.to_lat_lon()[::-1] for j in poly.get_points()])
+
+#                     name = seg.get_name()
+#                     plateid = seg.get_reconstruction_plate_id()
+#                     conjid = seg.get_conjugate_plate_id()
+#                     from_age, to_age = seg.get_valid_time()
+
+#                     names.append(name)
+#                     plateid1s.append(plateid)
+#                     plateid2s.append(conjid)
+#                     fromages.append(from_age)
+#                     toages.append(to_age)
+#                     geometrys.append(shapely.geometry.LineString(tmp))
+#                     reconstruction_times.append(reconstruction_time)
+#                     gpml_types.append(str(seg.get_feature_type()))
+                    
+                    
+#                     if shapefile_attributes_list is not None:
+#                         # iterate to get through shapfile attributes
+#                         shapefile_attrs = seg.get_shapefile_attributes()
+#                         if shapefile_attrs:
+#                             for i in range(len(shapefile_attributes_list)):
+#                                 shapefile_attrs_list_output[i].append(shapefile_attrs.get('%s' % shapefile_attributes_list[i]))
+#                         else:
+#                             for i in range(len(shapefile_attributes_list)):
+#                                 shapefile_attrs_list_output[i].append('None')
+                    
+#     # write to geodataframe
+#     gdf_output['NAME'] = names
+#     gdf_output['PLATEID1'] = plateid1s
+#     gdf_output['PLATEID2'] = plateid2s
+#     gdf_output['FROMAGE'] = fromages
+#     gdf_output['TOAGE'] = toages
+#     gdf_output['reconstruction_time'] = reconstruction_times
+#     gdf_output['gpml_type'] = gpml_types
+#     gdf_output = gdf_output.set_geometry(geometrys)
+#     gdf_output = gdf_output.set_crs(epsg=4326)
+    
+#     # add the shapefile attributes
+#     if shapefile_attributes_list is not None:
+#         for i in range(len(shapefile_attributes_list)):
+#             gdf_output['%s' % shapefile_attributes_list[i]] = shapefile_attrs_list_output[i]
+    
+#     return gdf_output
 
 
 def create_geodataframe_general(pygplates_recon_geom, reconstruction_time, shapefile_attributes_list=None, flip_geom=False):
     """ This is a general function to convert reconstructed features (e.g. 
     reconstructed coastlines) from pygplates into a GeoDataFrame. This helps
     avoid plotting artefacts.
-    It *should* be able to deal with either polygons OR polylines.
-    
-    TO DO: Make it cycle through shapefile attributes
-    
+    It *should* be able to deal with either polygons, polylines, or points.
+
     For polylines only: To make life easier for trenches, there is an additional parameter 'flip_geom'. 
     Use this to invert the order of either the left OR right trenches, so they can be plotted (e.g. using pygmt) with a single command.
     Using this parameter with a polygon won't result in any changes.
-    
+
+
     Input: 
         - pygplates.ReconstructedFeatureGeometry (i.e., output of pygplates.reconstruct)
     OR 
         - pygplates.Feature
         - recontruction time - this is just for safekeeping in the geodataframe!
     Output: 
-        - gpd.GeoDataFrame of the feature"""
+        - gpd.GeoDataFrame of the feature
+
+
+    Example usage:
+    Suppose you had a geodataframe with the columns: Lat | lon | SiteNumber | AgeMin | AgeMax | Reference
+
+    Once you have turned this into pygplates feature, assigned plate IDs, and reconstructed it to 15 Ma, 
+    you would use this function to get things back into a more readable geopandas dataframe format.
+
+
+    gdf_columns = ['SiteNumber', 'AgeMin', 'AgeMax', 'Reference']
+    gdf_out = create_geodataframe_general(pygplates_reconstructed_feature, 15, shape_attributes_list=gdf_columns)
+
+    """
     
+
+
     # create new and empy geodataframe
     gdf_output = gpd.GeoDataFrame()
     gdf_output['NAME'] = None
@@ -39,7 +244,7 @@ def create_geodataframe_general(pygplates_recon_geom, reconstruction_time, shape
     gdf_output['FROMAGE'] = None
     gdf_output['TOAGE'] = None
     gdf_output['reconstruction_time'] = None
-    
+
     date_line_wrapper = pygplates.DateLineWrapper()
 
     names = []
@@ -50,76 +255,109 @@ def create_geodataframe_general(pygplates_recon_geom, reconstruction_time, shape
     geometrys = []
     reconstruction_times = []
     gpml_types = []
-    
+
     # empty lists for shapefile attributes
     if shapefile_attributes_list is not None:
         shapefile_attrs_list_output = [[] for i in range(len(shapefile_attributes_list))]
-    
+
     for i, seg in enumerate(pygplates_recon_geom):
-        
         # if pygplates is a reconstructed feature geometry:
         if isinstance(seg, pygplates.ReconstructedFeatureGeometry):
-            wrapped_polygons = date_line_wrapper.wrap(seg.get_reconstructed_geometry())
-            for poly in wrapped_polygons:
-
-                # check if it's a polygon or polyline
-                if isinstance(poly, pygplates.DateLineWrapper.LatLonPolygon):
-
-                    ring = np.array([(p.get_longitude(), p.get_latitude()) for p in poly.get_exterior_points()])
-                    name = seg.get_feature().get_name()
-                    plateid = seg.get_feature().get_reconstruction_plate_id()
-                    conjid = seg.get_feature().get_conjugate_plate_id()
-                    from_age, to_age = seg.get_feature().get_valid_time()
-
-                    # append things
-                    names.append(name)
-                    plateid1s.append(plateid)
-                    plateid2s.append(conjid)
-                    fromages.append(from_age)
-                    toages.append(to_age)
-                    geometrys.append(shapely.geometry.Polygon(ring))
-                    reconstruction_times.append(reconstruction_time)
-                    gpml_types.append(str(seg.get_feature().get_feature_type()))
+            try:
+                wrapped_polygons = date_line_wrapper.wrap(seg.get_reconstructed_geometry())
+                for poly in wrapped_polygons:
+                    # check if it's a polygon or polyline
+                    if isinstance(poly, pygplates.DateLineWrapper.LatLonPolygon):
+        
+                        ring = np.array([(p.get_longitude(), p.get_latitude()) for p in poly.get_exterior_points()])
+                        name = seg.get_feature().get_name()
+                        plateid = seg.get_feature().get_reconstruction_plate_id()
+                        conjid = seg.get_feature().get_conjugate_plate_id()
+                        from_age, to_age = seg.get_feature().get_valid_time()
+        
+                        # append things
+                        names.append(name)
+                        plateid1s.append(plateid)
+                        plateid2s.append(conjid)
+                        fromages.append(from_age)
+                        toages.append(to_age)
+                        geometrys.append(Polygon(ring))
+                        reconstruction_times.append(reconstruction_time)
+                        gpml_types.append(str(seg.get_feature().get_feature_type()))
+                        
+                        # If desired shapefile atttributes is known and listed, deal with here
+                        if shapefile_attributes_list is not None:
+                            # iterate to get through shapfile attributes
+                            shapefile_attrs = seg.get_feature().get_shapefile_attributes()
+                            if shapefile_attrs:
+                                for i in range(len(shapefile_attributes_list)):
+                                    shapefile_attrs_list_output[i].append(shapefile_attrs.get('%s' % shapefile_attributes_list[i]))
+                            else:
+                                for i in range(len(shapefile_attributes_list)):
+                                    shapefile_attrs_list_output[i].append('None')
                     
-                    # If desired shapefile atttributes is known and listed, deal with here
-                    if shapefile_attributes_list is not None:
-                        # iterate to get through shapfile attributes
-                        shapefile_attrs = seg.get_feature().get_shapefile_attributes()
-                        if shapefile_attrs:
-                            for i in range(len(shapefile_attributes_list)):
-                                shapefile_attrs_list_output[i].append(shapefile_attrs.get('%s' % shapefile_attributes_list[i]))
-                        else:
-                            for i in range(len(shapefile_attributes_list)):
-                                shapefile_attrs_list_output[i].append('None')
+                    # otherwise maybe we have a polyline
+                    elif isinstance(poly, pygplates.DateLineWrapper.LatLonPolyline):
+                        # doesn't work with flipping, trying my other way
+                        tmp = LineString([j.to_lat_lon()[::-1] for j in poly.get_points()])
+                        name = seg.get_feature().get_name()
+                        plateid = seg.get_feature().get_reconstruction_plate_id()
+                        conjid = seg.get_feature().get_conjugate_plate_id()
+                        from_age, to_age = seg.get_feature().get_valid_time()
+                        
+                        names.append(name)
+                        plateid1s.append(plateid)
+                        plateid2s.append(conjid)
+                        fromages.append(from_age)
+                        toages.append(to_age)
+                        geometrys.append(LineString(tmp))
+                        reconstruction_times.append(reconstruction_time)
+                        gpml_types.append(str(seg.get_feature().get_feature_type()))
+                        
+                        if shapefile_attributes_list is not None:
+                            # iterate to get through shapfile attributes
+                            shapefile_attrs = seg.get_shapefile_attributes()
+                            if shapefile_attrs:
+                                for i in range(len(shapefile_attributes_list)):
+                                    shapefile_attrs_list_output[i].append(shapefile_attrs.get('%s' % shapefile_attributes_list[i]))
+                            else:
+                                for i in range(len(shapefile_attributes_list)):
+                                    shapefile_attrs_list_output[i].append('None')
+
+            # --- if the above errors, it is a point, not a polygon or polyline
+            except TypeError:
+                point = seg.get_feature()
+                plat, plon = point.get_geometry().to_lat_lon()
+                # reconstructed coordinates
+                recon_point = seg.get_reconstructed_geometry()
+                rlat, rlon = recon_point.to_lat_lon()
+
+                # get feature attributes
+                fromages.append(point.get_valid_time()[0])
+                toages.append(point.get_valid_time()[1])
+                plateid1s.append(point.get_reconstruction_plate_id())
+                plateid2s.append(point.get_conjugate_plate_id())
+                gpml_types.append(str(point.get_feature_type()))
                 
-                # otherwise maybe we have a polyline
-                elif isinstance(poly, pygplates.DateLineWrapper.LatLonPolyline):
-                    # doesn't work with flipping, trying my other way
-                    tmp = shapely.geometry.LineString([j.to_lat_lon()[::-1] for j in poly.get_points()])
-                    name = seg.get_feature().get_name()
-                    plateid = seg.get_feature().get_reconstruction_plate_id()
-                    conjid = seg.get_feature().get_conjugate_plate_id()
-                    from_age, to_age = seg.get_feature().get_valid_time()
-                    
-                    names.append(name)
-                    plateid1s.append(plateid)
-                    plateid2s.append(conjid)
-                    fromages.append(from_age)
-                    toages.append(to_age)
-                    geometrys.append(shapely.geometry.LineString(tmp))
-                    reconstruction_times.append(reconstruction_time)
-                    gpml_types.append(str(seg.get_feature().get_feature_type()))
-                    
-                    if shapefile_attributes_list is not None:
-                        # iterate to get through shapfile attributes
-                        shapefile_attrs = seg.get_shapefile_attributes()
-                        if shapefile_attrs:
-                            for i in range(len(shapefile_attributes_list)):
-                                shapefile_attrs_list_output[i].append(shapefile_attrs.get('%s' % shapefile_attributes_list[i]))
-                        else:
-                            for i in range(len(shapefile_attributes_list)):
-                                shapefile_attrs_list_output[i].append('None')
-                                
+                # convert point into shapely geometry
+                geometry = Point(rlon, rlat)
+                geometrys.append(geometry)
+
+                reconstruction_times.append(reconstruction_time)
+
+                
+                # If desired shapefile atttributes is known and listed, deal with here
+                if shapefile_attributes_list is not None:
+                    # iterate to get through shapfile attributes
+                    shapefile_attrs = seg.get_feature().get_shapefile_attributes()
+                    if shapefile_attrs:
+                        for i in range(len(shapefile_attributes_list)):
+                            shapefile_attrs_list_output[i].append(shapefile_attrs.get('%s' % shapefile_attributes_list[i]))
+                    else:
+                        for i in range(len(shapefile_attributes_list)):
+                            shapefile_attrs_list_output[i].append('None')
+
+                
         elif isinstance(seg, pygplates.Feature):
             wrapped_polygons = date_line_wrapper.wrap(seg.get_geometry(lambda property: True))
             for poly in wrapped_polygons:
@@ -139,7 +377,7 @@ def create_geodataframe_general(pygplates_recon_geom, reconstruction_time, shape
                     plateid2s.append(conjid)
                     fromages.append(from_age)
                     toages.append(to_age)
-                    geometrys.append(shapely.geometry.Polygon(ring)) 
+                    geometrys.append(Polygon(ring)) 
                     reconstruction_times.append(reconstruction_time)
                     gpml_types.append(str(seg.get_feature_type()))
                     
@@ -154,7 +392,7 @@ def create_geodataframe_general(pygplates_recon_geom, reconstruction_time, shape
                                 shapefile_attrs_list_output[i].append('None')
                             
                 elif isinstance(poly, pygplates.DateLineWrapper.LatLonPolyline):
-                    tmp = shapely.geometry.LineString([j.to_lat_lon()[::-1] for j in poly.get_points()])
+                    tmp = LineString([j.to_lat_lon()[::-1] for j in poly.get_points()])
 
                     name = seg.get_name()
                     plateid = seg.get_reconstruction_plate_id()
@@ -166,7 +404,7 @@ def create_geodataframe_general(pygplates_recon_geom, reconstruction_time, shape
                     plateid2s.append(conjid)
                     fromages.append(from_age)
                     toages.append(to_age)
-                    geometrys.append(shapely.geometry.LineString(tmp))
+                    geometrys.append(LineString(tmp))
                     reconstruction_times.append(reconstruction_time)
                     gpml_types.append(str(seg.get_feature_type()))
                     
@@ -191,13 +429,15 @@ def create_geodataframe_general(pygplates_recon_geom, reconstruction_time, shape
     gdf_output['gpml_type'] = gpml_types
     gdf_output = gdf_output.set_geometry(geometrys)
     gdf_output = gdf_output.set_crs(epsg=4326)
-    
+
     # add the shapefile attributes
     if shapefile_attributes_list is not None:
         for i in range(len(shapefile_attributes_list)):
             gdf_output['%s' % shapefile_attributes_list[i]] = shapefile_attrs_list_output[i]
-    
+
     return gdf_output
+
+
 
 
 
@@ -351,54 +591,49 @@ def gplately_raster_to_xarray(raster, raster_name, raster_units):
 
 
 
-# def convert_shapefile_to_raster(gdf, z_column, fill_value, grid_spacing=0.1, lon_min=-180, lon_max=180, lat_min=-90, lat_max=90):
-#     """
-#     Convert LIP shapefile (as geodataframe) into a netcdf using rasterio/rasterize
-#     Defaults to 0.1° and -180/180/-90/90.
-#     Then pass the raster to xarray, so we can save the netcdf out nicely.
+def create_2deg_version(filepath_in, var_name='topo'):
 
-#     """
-    
-#     # lon_min = -180
-#     # lon_max = 180
-#     # lat_min = -90
-#     # lat_max = 90
-    
-#     lat_shape = int((180 / grid_spacing) + 1)
-#     lon_shape = int((360 / grid_spacing) + 1)
-    
-#     output_shape = (lat_shape, lon_shape)
+    # Create 2 degree version of MioMIP2 paleogeography. 
+    # This version also fixes the 'seam' at the antimeridian
 
-#     output_transform = rasterio.Affine(
-#         grid_spacing, 0.0, lon_min - (grid_spacing/2), 0.0, grid_spacing, lat_min -(grid_spacing/2))
-#     # NOTE ref point is bottom left corner)
-#     lats = np.arange(lat_min, lat_max + grid_spacing, grid_spacing)
-#     lons = np.arange(lon_min, lon_max + grid_spacing, grid_spacing)
-    
-#     # convert geometries to raster based on z_column
-#     raster = rasterio.features.rasterize([(x.geometry, x[z_column]) for i, x in gdf.iterrows()],
-#                                              out_shape=output_shape,
-#                                              transform=output_transform,
-#                                              fill=fill_value,
-#                                              all_touched=True)
+    # read into xarray for regridding to 2deg
+    ds_in = xr.open_dataset(filepath_in)
 
-#     # convert to xarray, since that makes saving it out nicely easier
-#     da_raster = xr.DataArray(raster, coords=[lats, lons], dims=('lat', 'lon'), name='z')
+    # regrid to 2deg
+    ds_2deg = regrid_to_alternative_resolution(ds_in, 2, lon_min=-180, lon_max=180, 
+        lat_min=-90, lat_max=90, output_file=None, output_filename=False, regridding_algorithm="conservative")
 
-#     # convert to dataset and add some attributes
-#     ds_raster = da_raster.to_dataset()
 
-#     # round lats and lons, to ensure we can safely add them
-#     # because xarray is annoying sometimes
-#     ds_raster['lat'] = np.round(ds_raster.lat.values, 2)
-#     ds_raster['lon'] = np.round(ds_raster.lon.values, 2)
+    # ----- Need to also make a version at 0-360° (and copy the values from 180° to the other ds) because otherwise we get artefacts at 180°
+    # convert to 0-360 format with GMT. It gives a nicer result than xarray right now
+    # as GMT just modifies the netcdf header, and it doesn't actually interpolate anything
 
-#     ds_raster['z'].attrs = {'actual_range': np.array([np.nanmin(ds_raster.z), 
-#                                                       np.nanmax(ds_raster.z)], dtype=np.float32)}
-#     ds_raster['lat'].attrs = {'long_name': "latitude", 'standard_name': "latitude", 
-#                               'units': "degrees_north", 'actual_range': 
-#                               np.array([np.nanmin(ds_raster.lat), np.nanmax(ds_raster.lat)], dtype=np.float32)}
-#     ds_raster['lon'].attrs = {'long_name': "longitude", 'standard_name': "longitude", 'units': "degrees_east",
-#         'actual_range': np.array([np.nanmin(ds_raster.lon), np.nanmax(ds_raster.lon)], dtype=np.float32)}
+    with pygmt.clib.Session() as session:
+        with (session.virtualfile_out(kind="grid") as voutgrid):
+            session.call_module(module='grdedit', args=("%s -R0/360/-90/90 -S -G%s" % (filepath_in, voutgrid)))
 
-#     return ds_raster
+            # pygmt returns a xr.DataArray, not a dataset
+            da_15m_0_360: xr.DataArray = session.virtualfile_to_raster(vfname=voutgrid, kind="grid")
+
+    da_2deg_0_360 = regrid_to_alternative_resolution(da_15m_0_360, 2, lon_min=0, lon_max=360, lat_min=-90, lat_max=90, 
+        output_file=None, output_filename=False)
+
+    # Copy working values for -180/180 longitude into main MioMIP2 grid
+    ds_2deg[var_name].loc[dict(lon=-180)] = da_2deg_0_360.sel(lon=180)
+    ds_2deg[var_name].loc[dict(lon=180)] = da_2deg_0_360.sel(lon=180)
+
+    # ---- get land sea mask
+    with pygmt.clib.Session() as session:
+        with (session.virtualfile_in(check_kind="raster", data=ds_2deg[var_name]) as in_grid,
+        session.virtualfile_out(kind="grid") as tmpgrid,
+        session.virtualfile_out(kind="grid") as voutgrid):
+            session.call_module(module='grdedit', args=("%s -G%s -fg" % (in_grid, tmpgrid)))
+            session.call_module(module='grdclip', args=("%s -Sb0/0 -Sa0/1+e -G%s " % (tmpgrid, voutgrid)))
+            da_lsmask: xr.DataArray = session.virtualfile_to_raster(vfname=voutgrid, kind="grid")
+            
+    ds_2deg['landmask'] = da_lsmask
+    ds_2deg['landmask'].attrs = {'long_name': 'landseamask'}
+
+    ds_out = ds_2deg.copy()
+
+    return ds_out
