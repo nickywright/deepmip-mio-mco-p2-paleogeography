@@ -1,6 +1,6 @@
 # Paleogeography files associated with MioMIP2
 
-The notebooks here are used to create a new paleogeography for use in Phase 2 of MioMIP2. Details can be found in Burls et al. (in prep).
+The notebooks here are used to create a new Middle Miocene (~15 Ma) paleogeography and associated files for Phase 2 of MioMIP2. Details can be found in [Burls et al. (2026)](https://doi.org/10.5194/egusphere-2026-3595).
 
 ## Contents
 
